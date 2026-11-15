@@ -47,6 +47,7 @@
   (conj (state-bindings)
         (stateful/state-bindings :delete-after-calls 50)
         (mouse/state-bindings)
+        (development-tools/state-bindings)
         (keyboard/state-bindings)
         (animation/state-bindings)
         (cache/state-bindings)
@@ -173,6 +174,8 @@
   ;; (println "handling" (:type event) (:key event) #_(pr-str event))
   ;; (println)
 
+  (development-tools/start-event-handling!)
+
   (when (= :mouse
            (:source event))
     (mouse/handle-mouse-event! event))
@@ -201,6 +204,10 @@
   (when (keyboard/key-pattern-pressed? [#{:alt :meta} :i]
                                        event)
     (swap! application-loop-state-atom update :show-development-tools? not))
+
+  (when (keyboard/key-pattern-pressed? [#{:alt :meta} :h]
+                                       event)
+    (swap! application-loop-state-atom update :highlight-nodes? not))
 
   ;;  (Thread/sleep 500)
   )
@@ -324,12 +331,11 @@
                                                                            (:window-height @application-loop-state-atom))
 
                                     ;; highlight nodes
-                                    (if (:show-development-tools? @application-loop-state-atom)
+                                    (if (:highlight-nodes? @application-loop-state-atom)
                                       (for [node (scene-graph/flatten scene-graph)]
                                         (merge (visuals/rectangle-2 :fill-color [1.0 0.1 1.0 0.1])
                                                (select-keys node [:x :y :width :height])))
-                                      [])
-)
+                                      []))
                             (filter :draw-function)
                             (render-nodes gl)))
                      (swap! application-loop-state-atom assoc :previous-rendered-scene-graph scene-graph))))))))
