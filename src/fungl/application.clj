@@ -30,8 +30,8 @@
 
 (tufte/add-basic-println-handler! {})
 
-
 (def ^:dynamic application-loop-state-atom)
+(def ^:dynamic window-size-atom)
 (def ^:dynamic apply-layout-nodes-cache-atom)
 
 (def ^:dynamic state-atom) ;; applicaiton specific state
@@ -41,6 +41,7 @@
    #'application-loop-state-atom (atom {:highlight-view-call-cache-misses? true #_false
                                         :window-width nil
                                         :window-height nil})
+   #'window-size-atom (dependable-atom/atom {:width 1000 :height 1000})
    #'apply-layout-nodes-cache-atom (identity-cache/create-cache-atom)})
 
 (defn create-event-handling-state []
@@ -99,12 +100,20 @@
      (do ~@body)))
 
 (defn create-scene-graph [root-view-call]
-  (let [scene-graph (layout/layout-scene-graph (view-compiler/compile-view-calls root-view-call)
-                                               (:window-width @application-loop-state-atom)
-                                               (:window-height @application-loop-state-atom))]
-
-    (handle-new-scene-graph! scene-graph)
-    scene-graph))
+  (let [scene-graph-without-development-tools (layout/layout-scene-graph (view-compiler/compile-view-calls root-view-call)
+                                                                         (:window-width @application-loop-state-atom)
+                                                                         (:window-height @application-loop-state-atom))
+        ;; _ (def scene-graph-without-development-tools scene-graph-without-development-tools) ;; TODO: remove me
+        ;; _ (println "calling development-tools " (hash scene-graph-without-development-tools))
+        ;; scene-graph (layout/layout-scene-graph (view-compiler/compile-view-calls [development-tools/development-tools-view
+        ;;                                                                           scene-graph-without-development-tools
+        ;;                                                                           root-view-call
+        ;;                                                                           (rand)])
+        ;;                                        (:window-width @application-loop-state-atom)
+        ;;                                        (:window-height @application-loop-state-atom))
+        ]
+    (handle-new-scene-graph! scene-graph-without-development-tools #_scene-graph)
+    scene-graph-without-development-tools #_scene-graph))
 
 (defn send-event! [event]
   (async/put! (window/event-channel (:window @application-loop-state-atom))
@@ -130,7 +139,6 @@
   (is (cache-miss? {:view-functions [{:dependencies ()}
                                      {:dependencies [{:new-value 1, :old-value 2}]}]})))
 
-
 (defn highlight-cache-misses [scene-graph]
   (if (:highlight-view-call-cache-misses? @application-loop-state-atom)
     (scene-graph/update-depth-first scene-graph
@@ -139,7 +147,6 @@
                                       (component/color-overlay [255 0 0 30]
                                                                node)))
     scene-graph))
-
 
 (comment
   (do
@@ -152,18 +159,14 @@
 
     (trace/untrace-var 'swing-root-renderer/render-scene-graph)
     ;;    (trace/trace-ns 'argupedia.ui2)
-    )
-  )
-
-
+    ))
 (defonce events-atom (atom [])) ;; TODO: remove me
 (comment
   (first @events-atom)
   (distinct (map :type @events-atom))
   (count @events-atom)
   (take 20 @events-atom)
-  (reset! events-atom [])
-  )
+  (reset! events-atom []))
 
 (defn process-event! [event]
   ;; (swap! events-atom conj event)
@@ -199,7 +202,11 @@
     (swap! application-loop-state-atom
            assoc
            :window-width (:width event)
-           :window-height (:height event)))
+           :window-height (:height event))
+    (swap! window-size-atom
+           assoc
+           :width (:width event)
+           :height (:height event)))
 
   (when (keyboard/key-pattern-pressed? [#{:alt :meta} :i]
                                        event)
@@ -296,8 +303,7 @@
                                 framerate))}
                 (doseq [event (take 1 @application/events-atom)]
                   (async/>!! event-channel
-                             event)))
-  )
+                             event))))
 
 (defn with-window-gl [body]
   (window/with-gl (:window @application-loop-state-atom) gl
@@ -306,39 +312,40 @@
 
 (defn render! [nodes-to-image-node with-gl render-nodes]
   (when-some [scene-graph (:scene-graph @application-loop-state-atom)]
-    (let [scene-graph-with-development-tools (if (:show-development-tools? @application-loop-state-atom)
-                                               (development-tools/add-development-tools application-loop-state-atom
-                                                                                        scene-graph)
-                                               scene-graph)]
-      (with-gl (fn [gl]
+    (with-gl (fn [gl]
+               (let [previous-rendered-scene-graph (:previous-rendered-scene-graph @application-loop-state-atom)]
+                 (when (or (not (identical? scene-graph
+                                            previous-rendered-scene-graph))
+                           (:show-development-tools? @application-loop-state-atom))
 
-                 (let [previous-rendered-scene-graph (:previous-rendered-scene-graph @application-loop-state-atom)]
-                   (when (not (identical? scene-graph-with-development-tools
-                                          previous-rendered-scene-graph))
+                   (doto gl
+                     (.setColor (Color. 0 0 0 255))
+                     (.fillRect 0 0 5000 5000))
 
-                     ;; clear
-                     (doto gl
-                       (.setColor (Color. 0 0 0 255))
-                       (.fillRect 0 0 5000 5000))
+                   (let [scene-graph-with-image-cache-applied (->> scene-graph
+                                                                   (node-image-cache/render-recurring-nodes-to-images nodes-to-image-node previous-rendered-scene-graph)
+                                                                   (renderer/apply-renderers! gl))] ;; TODO: this should be cached to make the scene graph stay identical when possible
+                     (->> (scene-graph/scene-graph-nodes-in-view scene-graph-with-image-cache-applied
+                                                                 (:window-width @application-loop-state-atom)
+                                                                 (:window-height @application-loop-state-atom))
+                          (filter :draw-function)
+                          (render-nodes gl)))
 
+                   (when (:show-development-tools? @application-loop-state-atom)
+                     (->> (scene-graph/scene-graph-nodes-in-view (layout/layout-scene-graph (view-compiler/compile-view-calls [development-tools/development-tools-view
+                                                                                                                               scene-graph
+                                                                                                                             ;; scene-graph-without-development-tools
+                                                                                                                             ;; root-view-call
+                                                                                                                             ;; (rand)
+                                                                                                                               ])
+                                                                                            (:window-width @application-loop-state-atom)
+                                                                                            (:window-height @application-loop-state-atom))
+                                                                 (:window-width @application-loop-state-atom)
+                                                                 (:window-height @application-loop-state-atom))
+                          (filter :draw-function)
+                          (render-nodes gl)))
 
-                     ;; redner UI
-                     (let [scene-graph-with-image-cache-applied (->> scene-graph-with-development-tools
-                                                                     (node-image-cache/render-recurring-nodes-to-images nodes-to-image-node previous-rendered-scene-graph)
-                                                                     (renderer/apply-renderers! gl))] ;; TODO: this should be cached to make the scene graph stay identical when possible
-                       (->> (concat (scene-graph/scene-graph-nodes-in-view scene-graph-with-image-cache-applied
-                                                                           (:window-width @application-loop-state-atom)
-                                                                           (:window-height @application-loop-state-atom))
-
-                                    ;; highlight nodes
-                                    (if (:highlight-nodes? @application-loop-state-atom)
-                                      (for [node (scene-graph/flatten scene-graph)]
-                                        (merge (visuals/rectangle-2 :fill-color [1.0 0.1 1.0 0.1])
-                                               (select-keys node [:x :y :width :height])))
-                                      []))
-                            (filter :draw-function)
-                            (render-nodes gl)))
-                     (swap! application-loop-state-atom assoc :previous-rendered-scene-graph scene-graph))))))))
+                   (swap! application-loop-state-atom assoc :previous-rendered-scene-graph scene-graph)))))))
 
 (defn render-to-swing-window! []
   (render! visuals/nodes-to-buffered-image-node
@@ -381,7 +388,6 @@
            (on-exit))
          (logga/write "closing window")
          (close-window! (:window @application-loop-state-atom)))))
-
 
 (defn start-application [root-view & {:keys [target-frame-rate
                                              on-exit

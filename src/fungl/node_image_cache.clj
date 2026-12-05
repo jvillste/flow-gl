@@ -20,8 +20,12 @@
 (defn- render-recurring-nodes-to-images* [nodes-to-image-node previous-node node]
   (if (nil? previous-node)
     node
-    (if (identical? (:unplaced-node previous-node)
-                    (:unplaced-node node))
+    ;; A node can opt out of image caching when its own image would be too
+    ;; large, e.g. a content layer that is much bigger than the viewport. Its
+    ;; children can still be cached individually.
+    (if (and (not (false? (:cache-image? node)))
+             (identical? (:unplaced-node previous-node)
+                         (:unplaced-node node)))
       (cond-> (hierarchical-identity-cache/call-with-cache-3 image-cache-atom
                                                              (:id node)
                                                              [(:unplaced-node node)]
