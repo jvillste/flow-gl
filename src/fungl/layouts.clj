@@ -54,6 +54,22 @@
                   available-width
                   available-height))
 
+(defn fit-to-children-get-size [node _available-width _available-height]
+  {:width (apply max
+                 (or (:width node)
+                     0)
+                 (map (fn [child]
+                        (+ (or (:x child) 0)
+                           (:width child)))
+                      (:children node)))
+   :height (apply max
+                  (or (:height node)
+                      0)
+                  (map (fn [child]
+                         (+ (or (:y child) 0)
+                            (:height child)))
+                       (:children node)))})
+
 ;; vertically
 
 (defn- vertical-stack-get-size [node _available-width _available-height]
@@ -573,33 +589,13 @@
 
      :children [child]}))
 
-
-
-(defn superimpose-get-size [node _available-width _available-height]
-  {:width (apply max
-                 (or (:width node)
-                     0)
-                 (map (fn [child-size]
-                        (prn (:x child-size)) ;; TODO: remove me
-
-                        (+ (or (:x child-size) 0)
-                           (:width child-size)))
-                      (:children node)))
-   :height (apply max
-                  (or (:height node)
-                      0)
-                  (map (fn [child-size]
-                         (+ (or (:y child-size) 0)
-                            (:height child-size)))
-                       (:children node)))})
-
 (defn superimpose [& children]
   (let [children (flatten-contents children)]
     (if (empty? children)
       {:type ::superimpose}
       {:type ::superimpose
        :children children
-       :get-size superimpose-get-size})))
+       :get-size fit-to-children-get-size})))
 
 (defn overlay-get-size [node]
   (measuring/size (first (:children node))))
