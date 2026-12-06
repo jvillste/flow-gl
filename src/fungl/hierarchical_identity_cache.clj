@@ -378,27 +378,47 @@
                                   :a {::trie/value {:status :new
                                                     :last-accessed 0}}}))))
 
-(defn- remove-mappings-in-trie
-  [trie mapping-id-should-be-removed?]
-  (let [value (::trie/value trie)
-        mappings (when value (:mappings value))
-        kept-mappings (when mappings
-                        (into {} (remove (fn [[mapping-id _]] (mapping-id-should-be-removed? mapping-id))
-                                         mappings)))
-        value (when (seq kept-mappings)
-                (assoc value :mappings kept-mappings))
-        trie (if value
-               (assoc trie ::trie/value value)
-               (dissoc trie ::trie/value))
-        children (into {}
-                       (for [[key child] trie
-                             :when (not= key ::trie/value)
-                             :let [child (remove-mappings-in-trie child mapping-id-should-be-removed?)]
-                             :when (seq child)]
-                         [key child]))]
-    (if value
-      (assoc children ::trie/value value)
-      children)))
+(defn- remove-mappings-in-trie [trie mapping-id-should-be-removed?]
+  (->> (update-in trie
+                  [::trie/value :mappings]
+                  (fn [mappings]
+                    (medley/remove-keys mapping-id-should-be-removed?
+                                        mappings)))
+       (medley/map-kv (fn [key value]
+                        (if (= ::trie/value key)
+                          [key value]
+                          [key (remove-mappings-in-trie value mapping-id-should-be-removed?)])))
+       (medley/remove-kv (fn [key value]
+                           (or (and (= ::trie/value key)
+                                    (empty? (:mappings value)))
+                               (empty? value))))))
+
+(deftest test-remove-mappings-in-trie
+  (is (= {:a
+          {:fungl.trie/value
+           {:last-accessed 0,
+            :status :new,
+            :mappings
+            {:not-to-be-removed {:identity-keys [],
+                                 :value-keys [],
+                                 :value :value,
+                                 :dependencies []}}},
+           :b #:fungl.trie{:value
+                           {:last-accessed 0,
+                            :status :new,
+                            :mappings
+                            {:not-to-be-removed {:identity-keys [],
+                                                 :value-keys [],
+                                                 :value :value,
+                                                 :dependencies []}}}}}}
+         (remove-mappings-in-trie (:cache-trie (let [cache-atom (create-cache-atom)]
+                                                 (add-to-cache! cache-atom [:a] :not-to-be-removed [] [] :value [])
+                                                 (add-to-cache! cache-atom [:a :b] :not-to-be-removed [] [] :value [])
+                                                 (add-to-cache! cache-atom [:a] :to-be-removed [] [] :value [])
+                                                 (add-to-cache! cache-atom [:c] :to-be-removed [] [] :value [])
+                                                 @cache-atom))
+
+                                  #{:to-be-removed}))))
 
 (defn remove-mappings!
   "Removes every mapping whose mapping id satisfies predicate. Paths left
