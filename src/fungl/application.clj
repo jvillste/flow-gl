@@ -334,10 +334,7 @@
                    (when (:show-development-tools? @application-loop-state-atom)
                      (->> (scene-graph/scene-graph-nodes-in-view (layout/layout-scene-graph (view-compiler/compile-view-calls [development-tools/development-tools-view
                                                                                                                                scene-graph
-                                                                                                                             ;; scene-graph-without-development-tools
-                                                                                                                             ;; root-view-call
-                                                                                                                             ;; (rand)
-                                                                                                                               ])
+                                                                                                                               (:highlight-nodes? @application-loop-state-atom)])
                                                                                             (:window-width @application-loop-state-atom)
                                                                                             (:window-height @application-loop-state-atom))
                                                                  (:window-width @application-loop-state-atom)
