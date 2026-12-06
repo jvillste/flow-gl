@@ -187,16 +187,27 @@
            (:source event))
     (keyboard/handle-keyboard-event! event))
 
-  (when (or (= :reset (:type event))
+  (when (= :reset (:type event))
+    (cache/invalidate-all!)
+
+    (reset! node-image-cache/image-cache-atom (hierarchical-identity-cache/initial-state))
+    (reset! renderer/cache-atom (hierarchical-identity-cache/initial-state))
+    (view-compiler/reset-compilation!)
+    (reset! layout/layout-node-cache-atom (hierarchical-identity-cache/initial-state))
+    (reset! layout/adapt-to-space-cache-atom (hierarchical-identity-cache/initial-state))
+    (swap! application-loop-state-atom assoc :previous-rendered-scene-graph nil))
+
+  (when (or (= :reset-rendering (:type event))
             (keyboard/key-pattern-pressed? [#{:alt :meta} :r]
                                            event))
     (cache/invalidate-all!)
 
     (reset! node-image-cache/image-cache-atom (hierarchical-identity-cache/initial-state))
     (reset! renderer/cache-atom (hierarchical-identity-cache/initial-state))
-    (reset! view-compiler/compile-node-cache-atom (hierarchical-identity-cache/initial-state))
+    (view-compiler/reset-view-calls!)
     (reset! layout/layout-node-cache-atom (hierarchical-identity-cache/initial-state))
-    (reset! layout/adapt-to-space-cache-atom (hierarchical-identity-cache/initial-state)))
+    (reset! layout/adapt-to-space-cache-atom (hierarchical-identity-cache/initial-state))
+    (swap! application-loop-state-atom assoc :previous-rendered-scene-graph nil))
 
   (when (= :resize-requested (:type event))
     (swap! application-loop-state-atom

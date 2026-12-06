@@ -3,8 +3,8 @@
    [clojure.string :as string]
    [clojure.test :refer :all]
    (clojure.test.check [clojure-test :as clojure-test]
-                                [generators :as generators]
-                                [properties :as properties])
+                       [generators :as generators]
+                       [properties :as properties])
    [clojure.walk :as walk]
    [fungl.cache :as cache]
    [fungl.callable :as callable]
@@ -162,7 +162,7 @@
 
   (is (run-some-is-prefix-rest (sorted-id-set [[0]
                                                [2]])
-                               [1 1 ]))
+                               [1 1]))
 
   (is (run-some-is-prefix-rest (sorted-id-set [[0]
                                                [1 1 0]
@@ -179,7 +179,6 @@
 (comment
   (property-tpest-some-is-prefix)
 
-
   (let [prefixes [[-7] [-7 0]]
         sequence [-7 1]]
     [(slow-some-is-prefix prefixes sequence)
@@ -187,7 +186,6 @@
                      sequence)])
 
   (some-is-prefix (sorted-id-set [[0]]) [])
-
 
   (run-some-is-prefix-rest [[-7] [-7 0]]
                            [-7 1])
@@ -197,8 +195,7 @@
                            [1])
   (sorted-id-set [[]
                   [0]
-                  [1]])
-  ) ;; TODO: remove me
+                  [1]])) ;; TODO: remove me
 
 ;; (defn topmost-node-ids [node-ids]
 ;;   (let [all-sorted-node-ids (sort-by identity
@@ -237,7 +234,6 @@
 
 (defn- scene-graph? [value]
   (map? value))
-
 
 (defn- apply-view-call [the-id compilation-path view-call]
   ;; (when-some [size (some (fn [argument]
@@ -281,7 +277,6 @@
 
                                          (let [{:keys [result dependencies]} (depend/call-and-return-result-and-dependencies view-function-or-constructor
                                                                                                                              arguments)]
-
 
                                            (if (fn? result)
 
@@ -436,15 +431,13 @@
                        dependency-value-map)))
        (map first)))
 
-
 (defn compile-view-calls [view-call-or-scene-graph]
   ;; component state must be cleared after every other frame so that if
   ;; the compnent with the same id is created again, its state is reset
   (binding [hierarchical-identity-cache/maximum-number-of-cycles-without-removing-unused-keys 1]
     (hierarchical-identity-cache/with-cache-cleanup compile-node-cache-atom
 
-
-      ;; (def invalid (->> (hierarchical-identity-cache/dependenciy-nodes @compile-node-cache-atom)
+;; (def invalid (->> (hierarchical-identity-cache/dependenciy-nodes @compile-node-cache-atom)
       ;;                   (hierarchical-identity-cache/filter-invalid-dependencies)
       ;;                   (sort-by (comp count :path))
       ;;                   (first)))
@@ -462,8 +455,46 @@
         ;; (hierarchical-identity-cache/print-statistics compile-node-cache-atom)
         result))))
 
+(defn- constructor-mapping-id?
+  [mapping-id]
+  (and (vector? mapping-id)
+       (= :constructor (first mapping-id))))
+
+(defn reset-view-calls!
+  "Removes compiled view results but keeps constructor results."
+  []
+  (hierarchical-identity-cache/remove-mappings!
+   compile-node-cache-atom
+   (complement constructor-mapping-id?)))
+
+(defn reset-compilation!
+  "Clears all compiled view and constructor results."
+  []
+  (reset! compile-node-cache-atom (hierarchical-identity-cache/initial-state)))
+
 (defn state-bindings []
   {#'compile-node-cache-atom (hierarchical-identity-cache/create-cache-atom "compile-node")})
+
+(deftest test-constructor-cache-survives-view-call-reset
+  (with-bindings (merge (state-bindings) (cache/state-bindings))
+    (let [constructor-calls (atom 0)
+          view-calls (atom 0)
+          constructor (fn []
+                        (swap! constructor-calls inc)
+                        (let [state (atom 0)]
+                          (fn []
+                            (swap! view-calls inc)
+                            {:type :test :state @state})))]
+      (compile-view-calls [constructor])
+      (is (= 1 @constructor-calls))
+      (is (= 1 @view-calls))
+      (reset-view-calls!)
+      (compile-view-calls [constructor])
+      (is (= 1 @constructor-calls))
+      (is (= 2 @view-calls))
+      (reset-compilation!)
+      (compile-view-calls [constructor])
+      (is (= 2 @constructor-calls)))))
 
 (deftest test-compile
   (let [test-compile (fn [value]
@@ -489,7 +520,6 @@
                 :id []}
                (test-compile [view]))))
 
-
       (let [view (fn []
                    {:type :view})
             scene-graph (call-compile-node-with-cache [] [] [view])]
@@ -506,7 +536,6 @@
           (is (= {:type :view-2
                   :id []}
                  (test-compile [view-1])))))
-
 
       (let [view-2 (fn [] {:type :view-2})
             view-1 (fn [] {:type :view-1
@@ -557,7 +586,7 @@
                                          :children [[view-2]]}
                                         {:local-id :b
                                          :type :layout
-                                         :children [[view-2]]} ]})]
+                                         :children [[view-2]]}]})]
           (is (= {:type :layout,
                   :id []
                   :children [{:local-id :a
@@ -618,8 +647,6 @@
                   :children [{:type :view-2, :state 2, :id [0]}],
                   :id []}
                  (test-compile [view-1])))))
-
-
 
       (testing "two states"
         (let [state-2-atom (dependable-atom/atom 0)
@@ -774,7 +801,7 @@
             scene-graph (compile-view-calls [view])
             state-atom (first (first (get @(:dependencies cache/state)
                                           [#_(get (:constructor-cache @state)
-                                                [])
+                                                  [])
                                            []])))]
 
         (is (= {:type :view
@@ -795,7 +822,6 @@
                                                   :old-value 1,
                                                   :new-value 2}]}]}
                (compile-view-calls [view])))))
-
 
     (with-bindings (merge (state-bindings)
                           (cache/state-bindings))
@@ -821,7 +847,6 @@
                                                   :old-value 1,
                                                   :new-value 2}]}]}
                (compile-view-calls [view])))))))
-
 
 (defn view-functions-to-tree [{:keys [id children view-functions] :as node}]
   (if (not (empty? view-functions))
@@ -852,15 +877,12 @@
          (view-functions-to-tree {:id 1
                                   :view-functions [:view-function-1]})))
 
-
   (is (= {:id 1,
           :view-function :view-function-1,
           :children [{:id 1
                       :view-function :view-function-2}]}
          (view-functions-to-tree {:id 1
                                   :view-functions [:view-function-1 :view-function-2]})))
-
-
 
   (is (= {:id 1,
           :view-function :view-function-1,
@@ -883,7 +905,6 @@
                                             [child]
                                             (:children child))))))
      node)))
-
 
 (deftest test-component-tree-with-fake-scene-graph
   (is (= {:id 1, :view-function :view-function-1}
@@ -912,7 +933,7 @@
                           :id 1
                           :children [{:view-functions [:view-function-1
                                                        :view-function-2]
-                                      :id 2}] })))
+                                      :id 2}]})))
 
   (is (= '{:children
            ({:id 1,
@@ -929,7 +950,7 @@
                                       :id 1
                                       :children [{:view-functions [:view-function-1
                                                                    :view-function-2]
-                                                  :id 2}] }]}))))
+                                                  :id 2}]}]}))))
 
 (deftest test-component-tree
   (with-bindings (merge (state-bindings)
@@ -945,7 +966,7 @@
           view-state-atom (fn [id]
                             (first (first (get @(:dependencies cache/state)
                                                [#_(get (:constructor-cache @state)
-                                                     id)
+                                                       id)
                                                 []]))))
           component-tree (component-tree (compile-view-calls [view-1]))]
 
@@ -1004,7 +1025,6 @@
          (str "!" (util/escapes :reset))
          "")))
 
-
 (defn print-component-tree
   ([component-tree]
    (print-component-tree 0 component-tree))
@@ -1038,7 +1058,6 @@
                                                     :children [{:type :layout
                                                                 :children [{:children [[view-2]]}
                                                                            {:children [[view-2]]}]}]})]
-
 
                (compile-view-calls [view-1])
                (compile-view-calls [view-1])

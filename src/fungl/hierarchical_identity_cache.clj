@@ -17,7 +17,6 @@
   (atom (assoc (initial-state)
                :name name)))
 
-
 (defn add-to-cache! [cache-atom path mapping-id identity-keys value-keys cached-value dependencies]
   (swap! cache-atom update-in [:usage-statistics :add-to-cache mapping-id] (fnil inc 0))
   (swap! cache-atom
@@ -237,7 +236,6 @@
                       "invalid"
                       "unchanged")])))
 
-
     (if (or invalid?
             (= ::not-found mapping))
       (do (log/write "cache miss"
@@ -337,7 +335,6 @@
                                  {:a {::trie/value {:status :new
                                                     :last-accessed 0}}})))
 
-
   (is (= {::trie/value {:status :new
                         :last-accessed 1}}
          (remove-unused-mappings 0
@@ -357,7 +354,6 @@
   (is (= {::trie/value {:status :new
                         :last-accessed 1}}
          (remove-unused-mappings 0
-
 
                                  {::trie/value {:status :new
                                                 :last-accessed 1}
@@ -381,6 +377,51 @@
                                                 :last-accessed 1}
                                   :a {::trie/value {:status :new
                                                     :last-accessed 0}}}))))
+
+(defn- remove-mappings-in-trie
+  [trie mapping-id-should-be-removed?]
+  (let [value (::trie/value trie)
+        mappings (when value (:mappings value))
+        kept-mappings (when mappings
+                        (into {} (remove (fn [[mapping-id _]] (mapping-id-should-be-removed? mapping-id))
+                                         mappings)))
+        value (when (seq kept-mappings)
+                (assoc value :mappings kept-mappings))
+        trie (if value
+               (assoc trie ::trie/value value)
+               (dissoc trie ::trie/value))
+        children (into {}
+                       (for [[key child] trie
+                             :when (not= key ::trie/value)
+                             :let [child (remove-mappings-in-trie child mapping-id-should-be-removed?)]
+                             :when (seq child)]
+                         [key child]))]
+    (if value
+      (assoc children ::trie/value value)
+      children)))
+
+(defn remove-mappings!
+  "Removes every mapping whose mapping id satisfies predicate. Paths left
+  without mappings are removed."
+  [cache-atom mapping-id-should-be-removed?]
+  (swap! cache-atom update :cache-trie remove-mappings-in-trie mapping-id-should-be-removed?))
+
+(deftest test-remove-mappings!
+  (let [cache-atom (create-cache-atom)
+        constructor? (fn [mapping-id]
+                       (and (vector? mapping-id)
+                            (= :constructor (first mapping-id))))]
+    (add-to-cache! cache-atom [:a] :view [] [] :view-value [])
+    (add-to-cache! cache-atom [:a] [:constructor :constructor-fn] [] [] :constructor-value [])
+    (add-to-cache! cache-atom [:b] :other [] [] :other-value [])
+    (remove-mappings! cache-atom (complement constructor?))
+    (is (= :constructor-value
+           (get-value-with-path-only cache-atom [:a] [:constructor :constructor-fn])))
+    (is (= ::not-found
+           (get-value-with-path-only cache-atom [:a] :view)))
+    (is (= ::not-found
+           (get-value-with-path-only cache-atom [:b] :other)))
+    (is (nil? (get-in @cache-atom [:cache-trie :b])))))
 
 (defn remove-unused-mappings! [cache-atom]
   (swap! cache-atom
@@ -583,7 +624,6 @@
           (with-cache-cleanup cache-atom
             (call-with-cache cache-atom [:a] 0 identity :a))
 
-
           (is (cached-call? cache-atom [:a] 0 identity :a))
 
           (with-cache-cleanup cache-atom
@@ -605,7 +645,6 @@
           (with-cache-cleanup cache-atom
             (call-with-cache cache-atom [:a :b] 0 identity 3)
             (call-with-cache cache-atom [:a] 0 identity 4))
-
 
           (is (not (cached-call? cache-atom [:a :b] 0 identity 1)))
           (is (not (cached-call? cache-atom [:a] 0 identity 2)))
