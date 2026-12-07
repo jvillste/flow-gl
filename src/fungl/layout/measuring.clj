@@ -11,11 +11,11 @@
                    available-height)
     {:width (or (:width node)
                 #_(when-some [child (first (:children node))]
-                  (:width child))
+                    (:width child))
                 available-width)
      :height (or (:height node)
                  #_(when-some [child (first (:children node))]
-                   (:height child))
+                     (:height child))
                  available-height)}))
 
 (defn add-size [node available-width available-height]
@@ -28,13 +28,10 @@
     (if (contains? node :children)
       (update node :children
               (fn [children]
-                (map (fn [child]
-                       (placing/place-child child
-                                            (or (:x child)
-                                                0)
-                                            (or (:y child)
-                                                0)
-                                            (:width child)
-                                            (:height child)))
-                     children)))
+                (placing/place-children
+                 children
+                 (mapv (fn [child]
+                         [(or (:x child) 0)
+                          (or (:y child) 0)])
+                       children))))
       node)))
