@@ -1,11 +1,25 @@
 (ns fungl.node-image-cache
   (:require
+   [flow-gl.gui.scene-graph :as scene-graph]
    [flow-gl.gui.visuals :as visuals]
    [fungl.hierarchical-identity-cache :as hierarchical-identity-cache]
    [fungl.layout :as layout]
    [fungl.log :as log]))
 
 (def ^:dynamic image-cache-atom)
+
+(def ^:private maximum-cached-image-pixels
+  4000000)
+
+(defn- image-too-large-to-cache?
+  [node]
+  (let [leaf-bounds (scene-graph/bounding-box (scene-graph/leaf-nodes node))
+        width (max (or (:width node) 0)
+                   (:width leaf-bounds))
+        height (max (or (:height node) 0)
+                    (:height leaf-bounds))]
+    (> (* (double width) (double height))
+       maximum-cached-image-pixels)))
 
 (defn state-bindings []
   {#'image-cache-atom (hierarchical-identity-cache/create-cache-atom "node-image-cache")})
@@ -20,12 +34,9 @@
 (defn- render-recurring-nodes-to-images* [nodes-to-image-node previous-node node]
   (if (nil? previous-node)
     node
-    ;; A node can opt out of image caching when its own image would be too
-    ;; large, e.g. a content layer that is much bigger than the viewport. Its
-    ;; children can still be cached individually.
-    (if (and (not (false? (:cache-image? node)))
-             (identical? (:unplaced-node previous-node)
-                         (:unplaced-node node)))
+    (if (and (identical? (:unplaced-node previous-node)
+                         (:unplaced-node node))
+             (not (image-too-large-to-cache? node)))
       (cond-> (hierarchical-identity-cache/call-with-cache-3 image-cache-atom
                                                              (:id node)
                                                              [(:unplaced-node node)]
