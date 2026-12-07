@@ -13,8 +13,6 @@
    [fungl.swing.root-renderer :as root-renderer]
    [fungl.util :as util]))
 
-
-
 (defn hit-test-rectangle [{:keys [width height corner-arc-width corner-arc-height]} x y]
   (rectangle/contains width height corner-arc-width corner-arc-height x y))
 
@@ -109,7 +107,6 @@
   (assert (vector? color))
   (assert (number? font-size))
 
-
   (let [font (cond font
                    font
 
@@ -133,8 +130,6 @@
      :image-function text/create-buffered-image
      :draw-function text/draw
      :image-function-parameter-keys [:color :font :string]}))
-
-
 
 (defn text-area-adapt-to-space [color font string node available-width _available-height]
   (-> node
@@ -185,6 +180,45 @@
               [255 255 255 255]
               (default-font))))
 
+(defn static-text
+  "Creates a text area whose rows are measured once for the given available
+  width and height. Unlike text-area, it has no :adapt-to-space function, so
+  layout does not remeasure or reflow the text when the available space
+  changes."
+  ([string available-width available-height]
+   (static-text string [255 255 255 255] (default-font) available-width available-height))
+  ([string color available-width available-height]
+   (static-text string color (default-font) available-width available-height))
+  ([string color font available-width available-height]
+   (assert (string? string)
+           "Static text must be given a string")
+   {:type ::text-area
+    :color color
+    :font font
+    :string string
+    :rows (if (and string (not= string ""))
+            (text/rows-for-text color font string available-width)
+            nil)
+    :available-width available-width
+    :available-height available-height
+    :get-size [text-area-get-size font]
+    :image-function text/create-buffered-image-for-rows
+    :draw-function text/draw-rows
+    :image-function-parameter-keys [:rows]}))
+
+(deftest test-static-text
+  (let [font (default-font)
+        node (static-text "one two three" [1.0 1.0 1.0] font 100 100)]
+    (testing "measures the text once and does not adapt during layout"
+      (is (not (contains? node :adapt-to-space)))
+      (is (some? (:rows node)))
+      (let [measured (layout/measure node 100 100)
+            measured-with-more-space (layout/measure node 1000 1000)]
+        (is (identical? (:rows node) (:rows measured)))
+        (is (identical? (:rows node) (:rows measured-with-more-space)))
+        (is (= (:width measured) (:width measured-with-more-space)))
+        (is (= (:height measured) (:height measured-with-more-space)))))))
+
 (defn buffered-image-coordinate [buffered-image-max image-max image-coordinate]
   (int (* image-coordinate
           (/ buffered-image-max
@@ -199,7 +233,6 @@
 
   (is (= 100
          (buffered-image-coordinate 100 200 200))))
-
 
 (defn hit-test-image [{:keys [^java.awt.image.BufferedImage buffered-image width _height]} x y]
   (let [x (int (* x
@@ -313,7 +346,7 @@
     buffered-image))
 
 (defn nodes-to-buffered-image-node [width height nodes]
-  (image (render-to-buffered-image width height nodes )))
+  (image (render-to-buffered-image width height nodes)))
 
 (defn layer-to-image [original-node nodes-to-image-node layer]
   (let [bounding-box (:bounding-box layer)]
