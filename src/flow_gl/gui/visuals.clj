@@ -393,11 +393,8 @@
       (merge clipped-bounding-box
              (image (render-to-buffered-image (:width clipped-bounding-box)
                                               (:height clipped-bounding-box)
-                                              (map (fn [node]
-                                                     (-> node
-                                                         (assoc :x (min 0 (:x node)))
-                                                         (assoc :y (min 0 (:y node)))))
-                                                   leaf-nodes)))))))
+                                              (transpose-nodes-to-bounding-box clipped-bounding-box
+                                                                               leaf-nodes)))))))
 
 (defn clip [child]
   {:children [child]
