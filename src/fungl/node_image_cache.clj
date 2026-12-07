@@ -9,17 +9,19 @@
 (def ^:dynamic image-cache-atom)
 
 (def ^:private maximum-cached-image-pixels
-  4000000)
+  40000000)
 
 (defn- image-too-large-to-cache?
   [node]
-  (let [leaf-bounds (scene-graph/bounding-box (scene-graph/leaf-nodes node))
-        width (max (or (:width node) 0)
-                   (:width leaf-bounds))
-        height (max (or (:height node) 0)
-                    (:height leaf-bounds))]
-    (> (* (double width) (double height))
-       maximum-cached-image-pixels)))
+  (let [width (:width node)
+        height (:height node)]
+    (if (and (some? width) (some? height))
+      (> (* (double width) (double height))
+         maximum-cached-image-pixels)
+      (let [leaf-bounds (scene-graph/bounding-box (scene-graph/leaf-nodes node))]
+        (> (* (double (:width leaf-bounds))
+              (double (:height leaf-bounds)))
+           maximum-cached-image-pixels)))))
 
 (defn state-bindings []
   {#'image-cache-atom (hierarchical-identity-cache/create-cache-atom "node-image-cache")})
