@@ -16,6 +16,7 @@
    [fungl.component :as component]
    [fungl.dependable-atom :as dependable-atom]
    [fungl.development-tools :as development-tools]
+   [fungl.development-tools-state :as development-tools-state]
    [fungl.hierarchical-identity-cache :as hierarchical-identity-cache]
    [fungl.identity-cache :as identity-cache]
    [fungl.layout :as layout]
@@ -48,7 +49,7 @@
   (conj (state-bindings)
         (stateful/state-bindings :delete-after-calls 50)
         (mouse/state-bindings)
-        (development-tools/state-bindings)
+        (development-tools-state/state-bindings)
         (keyboard/state-bindings)
         (animation/state-bindings)
         (cache/state-bindings)
@@ -177,7 +178,7 @@
   ;; (println "handling" (:type event) (:key event) #_(pr-str event))
   ;; (println)
 
-  (development-tools/start-event-handling!)
+  (development-tools-state/start-event-handling!)
 
   (when (= :mouse
            (:source event))
@@ -333,7 +334,7 @@
                      (.setColor (Color. 0 0 0 255))
                      (.fillRect 0 0 5000 5000))
 
-                   (development-tools/start-rendering!)
+                   (development-tools-state/start-rendering!)
 
                    (let [scene-graph-with-image-cache-applied (->> scene-graph
                                                                    (node-image-cache/render-recurring-nodes-to-images nodes-to-image-node previous-rendered-scene-graph)
@@ -344,7 +345,7 @@
                           (filter :draw-function)
                           (render-nodes gl)))
 
-                   (development-tools/end-rendering!)
+                   (development-tools-state/end-rendering!)
 
                    (when (:show-development-tools? @application-loop-state-atom)
                      (->> (scene-graph/scene-graph-nodes-in-view (layout/layout-scene-graph (view-compiler/compile-view-calls [development-tools/development-tools-view

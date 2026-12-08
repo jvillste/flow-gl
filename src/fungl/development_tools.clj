@@ -5,33 +5,8 @@
    [flow-gl.gui.scene-graph :as scene-graph]
    [flow-gl.gui.visuals :as visuals]
    [fungl.component.text-area :as text-area]
+   [fungl.development-tools-state :as development-tools-state]
    [fungl.layouts :as layouts]))
-
-(def ^:dynamic state-atom)
-
-(defn state-bindings []
-  {#'state-atom (atom {})})
-
-(defn start-event-handling! []
-  (swap! state-atom assoc :event-handling-log []))
-
-(defn start-rendering! []
-  (swap! state-atom
-         assoc
-         :rendering-log
-         {}))
-
-(defn end-rendering! []
-  (swap! state-atom
-         assoc
-         :saved-rendering-log
-         (:rendering-log @state-atom)))
-
-(defn swap-rendering-log! [function]
-  (swap! state-atom update :rendering-log function))
-
-(defn write-to-event-handling-log! [message]
-  (swap! state-atom update :event-handling-log conj message))
 
 (def font (font/create-by-name "CourierNewPSMT" 40))
 (def bold-font (font/create-by-name "CourierNewPS-BoldMT" 40))
@@ -82,14 +57,14 @@
 
                                      (property "event handling log:"
                                                (layouts/vertically-2 {}
-                                                                     (concat (let [row-count (count (:event-handling-log @state-atom))]
+                                                                     (concat (let [row-count (count (:event-handling-log @development-tools-state/state-atom))]
                                                                                (when (< 10 row-count)
                                                                                  [(text (str "last 10 rows out of " row-count  " rows."))]))
-                                                                             (for [row (take-last 10 (:event-handling-log @state-atom))]
+                                                                             (for [row (take-last 10 (:event-handling-log @development-tools-state/state-atom))]
                                                                                (text row)))))
 
                                      (property "event handling log:"
-                                               (text (with-out-str (pprint/pprint (:rendering-log @state-atom)))))
+                                               (text (with-out-str (pprint/pprint (:rendering-log @development-tools-state/state-atom)))))
 
                                      #_(property "focused keyboard event handler:"
                                                  (util/function-name (first (:keyboard-event-handler (:focused-node @keyboard/state-atom))))))))
