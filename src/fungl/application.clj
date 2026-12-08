@@ -223,7 +223,7 @@
 
   (when (keyboard/key-pattern-pressed? [#{:alt :meta} :h]
                                        event)
-    (swap! application-loop-state-atom update :highlight-nodes? not))
+    (swap! development-tools-state/state-atom update :highlight-nodes? not))
 
   ;;  (Thread/sleep 500)
   )
@@ -239,14 +239,16 @@
   (close-window! (:window state)))
 
 (defn create-bindings-without-window [root-view-call]
-  (let [bindings (bindings)]
-    (with-bindings bindings
+  (let [application-bindings (bindings)]
+    (with-bindings application-bindings
       (swap! application-loop-state-atom
              assoc
+             :development-tools-bindings (apply dissoc (bindings)
+                                                (keys (development-tools-state/state-bindings)))
              :window-width 1000
              :window-height 1000
              :root-view-call root-view-call))
-    bindings))
+    application-bindings))
 
 (defn preserve-only-latest-event [filtered-event-type events]
   (reverse (loop [events (reverse events)
@@ -345,15 +347,17 @@
                    (development-tools-state/end-rendering!)
 
                    (when (:show-development-tools? @development-tools-state/state-atom)
-                     (->> (scene-graph/scene-graph-nodes-in-view (layout/layout-scene-graph (view-compiler/compile-view-calls [development-tools/development-tools-view
-                                                                                                                               scene-graph
-                                                                                                                               (:highlight-nodes? @application-loop-state-atom)])
-                                                                                            (:window-width @application-loop-state-atom)
-                                                                                            (:window-height @application-loop-state-atom))
-                                                                 (:window-width @application-loop-state-atom)
-                                                                 (:window-height @application-loop-state-atom))
-                          (filter :draw-function)
-                          (render-nodes gl)))
+                     (let [window-width (:window-width @application-loop-state-atom)
+                           window-height (:window-height @application-loop-state-atom)]
+                       (with-bindings (:development-tools-bindings @application-loop-state-atom)
+                         (->> (scene-graph/scene-graph-nodes-in-view (layout/layout-scene-graph (view-compiler/compile-view-calls [development-tools/development-tools-view
+                                                                                                                                   scene-graph])
+                                                                                                window-width
+                                                                                                window-height)
+                                                                     window-width
+                                                                     window-height)
+                              (filter :draw-function)
+                              (render-nodes gl)))))
 
                    (swap! application-loop-state-atom assoc :previous-rendered-scene-graph scene-graph)))))))
 
@@ -408,15 +412,16 @@
 
   (println "------------ start-window -------------")
 
-  (with-bindings (merge (or bindings {})
-                        (create-bindings-with-swing-window [root-view]))
+  (let [application-bindings (merge (or bindings {})
+                                    (create-bindings-with-swing-window [root-view]))]
+    (binding [development-tools-state/application-bindings application-bindings]
+      (with-bindings application-bindings
+        (if join?
+          (application-loop target-frame-rate on-exit)
+          (thread "fungl application"
+                  (application-loop target-frame-rate on-exit)))
 
-    (if join?
-      (application-loop target-frame-rate on-exit)
-      (thread "fungl application"
-              (application-loop target-frame-rate on-exit)))
-
-    (window/event-channel (:window @application-loop-state-atom))))
+        (window/event-channel (:window @application-loop-state-atom))))))
 
 (defmacro def-start [view & {:keys [bindings]}]
   `(do (defonce ~'event-channel-atom (atom nil))

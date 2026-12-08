@@ -8,9 +8,10 @@
 ;; development tools user interface. See fungl.development-tools.
 
 (def ^:dynamic state-atom)
+(def ^:dynamic application-bindings)
 
 (defn state-bindings []
-  {#'state-atom (atom {})})
+  {#'state-atom (atom {:show-development-tools? false})})
 
 (defn start-event-handling! []
   (swap! state-atom assoc :event-handling-log []))

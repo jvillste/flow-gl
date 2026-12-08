@@ -2,6 +2,7 @@
   (:require
    [clojure.pprint :as pprint]
    [flow-gl.graphics.font :as font]
+   [flow-gl.gui.mouse :as mouse]
    [flow-gl.gui.scene-graph :as scene-graph]
    [flow-gl.gui.visuals :as visuals]
    [fungl.component.text-area :as text-area]
@@ -66,17 +67,18 @@
                                      #_(property "scene graph"
                                                  (scene-graph-view scene-graph))
 
-                                     #_(property "nodes under mouse:"
-                                                 (layouts/vertically-2 {}
-                                                                       (for [row (map (fn [node]
-                                                                                        [(:compilation-path node)
-                                                                                         (:type node)])
-                                                                                      (:nodes-under-mouse @mouse/state-atom))]
-                                                                         (text (pr-str row))))
-                                                 #_(text (string/join ", " (map pr-str (map (fn [node]
-                                                                                              [(:compilation-path node)
-                                                                                               (:type node)])
-                                                                                            (:nodes-under-mouse @mouse/state-atom))))))
+                                     (property "nodes under mouse:"
+                                               (layouts/vertically-2 {}
+                                                                     (for [row (map (fn [node]
+                                                                                      [(:compilation-path node)
+                                                                                       (:type node)])
+                                                                                    (:nodes-under-mouse @(get development-tools-state/application-bindings
+                                                                                                              #'mouse/state-atom)))]
+                                                                       (text (pr-str row))))
+                                               #_(text (string/join ", " (map pr-str (map (fn [node]
+                                                                                            [(:compilation-path node)
+                                                                                             (:type node)])
+                                                                                          (:nodes-under-mouse @mouse/state-atom))))))
 
                                      (property "event handling log:"
                                                (layouts/vertically-2 {}
@@ -101,7 +103,7 @@
                          (merge (visuals/rectangle-2 :fill-color [1.0 0.1 1.0 0.1])
                                 (select-keys node [:x :y :width :height])))))
 
-(defn development-tools-view [scene-graph highlight-nodes?]
-  (layouts/superimpose (when highlight-nodes?
-                         [node-highlights-view scene-graph])
+(defn development-tools-view [scene-graph]
+  (layouts/superimpose (when (:highlight-nodes? development-tools-state/state-atom)
+                             [node-highlights-view scene-graph])
                        [development-information-view scene-graph]))
