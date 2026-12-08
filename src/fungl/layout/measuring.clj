@@ -19,19 +19,15 @@
                  available-height)}))
 
 (defn add-size [node available-width available-height]
-  (merge node
-         (size node available-width available-height)))
+  (let [{:keys [width height]} (size node available-width available-height)]
+    (assoc node
+           :width width
+           :height height)))
 
 (defn make-layout [node]
   (if-let [make-layout-callable (:make-layout node)]
     (callable/call make-layout-callable node)
     (if (contains? node :children)
-      (update node :children
-              (fn [children]
-                (placing/place-children
-                 children
-                 (mapv (fn [child]
-                         [(or (:x child) 0)
-                          (or (:y child) 0)])
-                       children))))
+      (assoc node
+             :children (placing/place-children-at-current-positions (:children node)))
       node)))
