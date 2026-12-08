@@ -27,6 +27,29 @@
 (defn scene-graph-view [scene-graph]
   (text "foo"))
 
+(def layout-warning-descriptions
+  {:available-size-changed
+   "available size changed, measured size changed"
+   :available-size-changed-with-stable-measured-size
+   (str "available size changed, measured size stayed the same. "
+        "This means layout was not cached even if the result stayed the same.")})
+
+(defn layout-cache-warnings-view
+  [warnings]
+  (if (seq warnings)
+    (layouts/vertically-2 {:margin 4}
+                          (for [[warning-type {:keys [count example]}] (sort-by key warnings)]
+                            (layouts/vertically-2 {}
+                                                  (text (str (get layout-warning-descriptions
+                                                                  warning-type
+                                                                  (name warning-type))
+                                                             ": "
+                                                             count)
+                                                        {:font bold-font
+                                                         :color [255 200 100 255]})
+                                                  (text (pr-str example)))))
+    (text "none")))
+
 (defn development-information-view [scene-graph]
   (layouts/box 10
                (visuals/rectangle-2 :fill-color [0.2 0.2 0.2 1.0])
@@ -62,6 +85,10 @@
                                                                                  [(text (str "last 10 rows out of " row-count  " rows."))]))
                                                                              (for [row (take-last 10 (:event-handling-log @development-tools-state/state-atom))]
                                                                                (text row)))))
+
+                                     (property "layout cache warnings:"
+                                               (layout-cache-warnings-view
+                                                (:layout-warnings @development-tools-state/state-atom)))
 
                                      (property "event handling log:"
                                                (text (with-out-str (pprint/pprint (:rendering-log @development-tools-state/state-atom)))))

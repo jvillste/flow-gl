@@ -4,6 +4,7 @@
    [clojure.spec.alpha :as spec]
    [flow-gl.gui.scene-graph :as scene-graph]
    [fungl.callable :as callable]
+   [fungl.development-tools-state :as development-tools-state]
    [fungl.hierarchical-identity-cache :as hierarchical-identity-cache]
    [fungl.layout.measuring :as measuring]
    [fungl.layout.placing :as placing]
@@ -77,13 +78,16 @@
     (measuring/add-size node available-width available-height)))
 
 (defn cached-measure [node available-width available-height]
-  (hierarchical-identity-cache/call-with-cache view-compiler/compile-node-cache-atom
-                                               (:compilation-path node)
-                                               1
-                                               measure
-                                               node
-                                               available-width
-                                               available-height))
+  (let [measured-node (hierarchical-identity-cache/call-with-cache view-compiler/compile-node-cache-atom
+                                                                   (:compilation-path node)
+                                                                   1
+                                                                   measure
+                                                                   node
+                                                                   available-width
+                                                                   available-height)]
+    (when (:show-development-tools? @development-tools-state/state-atom)
+      (development-tools-state/record-layout-measurement! node available-width available-height measured-node))
+    measured-node))
 
 (declare cached-make-layout)
 

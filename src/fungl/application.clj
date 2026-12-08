@@ -101,20 +101,17 @@
      (do ~@body)))
 
 (defn create-scene-graph [root-view-call]
-  (let [scene-graph-without-development-tools (layout/layout-scene-graph (view-compiler/compile-view-calls root-view-call)
-                                                                         (:window-width @application-loop-state-atom)
-                                                                         (:window-height @application-loop-state-atom))
-        ;; _ (def scene-graph-without-development-tools scene-graph-without-development-tools) ;; TODO: remove me
-        ;; _ (println "calling development-tools " (hash scene-graph-without-development-tools))
-        ;; scene-graph (layout/layout-scene-graph (view-compiler/compile-view-calls [development-tools/development-tools-view
-        ;;                                                                           scene-graph-without-development-tools
-        ;;                                                                           root-view-call
-        ;;                                                                           (rand)])
-        ;;                                        (:window-width @application-loop-state-atom)
-        ;;                                        (:window-height @application-loop-state-atom))
-        ]
-    (handle-new-scene-graph! scene-graph-without-development-tools #_scene-graph)
-    scene-graph-without-development-tools #_scene-graph))
+  (when (:show-development-tools? @development-tools-state/state-atom)
+    (development-tools-state/start-layout-diagnostics!))
+  (try
+    (let [scene-graph (layout/layout-scene-graph (view-compiler/compile-view-calls root-view-call)
+                                                 (:window-width @application-loop-state-atom)
+                                                 (:window-height @application-loop-state-atom))]
+      (handle-new-scene-graph! scene-graph)
+      scene-graph)
+    (finally
+      (when (:show-development-tools? @development-tools-state/state-atom)
+        (development-tools-state/end-layout-diagnostics!)))))
 
 (defn send-event! [event]
   (async/put! (window/event-channel (:window @application-loop-state-atom))
@@ -222,7 +219,7 @@
 
   (when (keyboard/key-pattern-pressed? [#{:alt :meta} :i]
                                        event)
-    (swap! application-loop-state-atom update :show-development-tools? not))
+    (swap! development-tools-state/state-atom update :show-development-tools? not))
 
   (when (keyboard/key-pattern-pressed? [#{:alt :meta} :h]
                                        event)
@@ -328,7 +325,7 @@
                (let [previous-rendered-scene-graph (:previous-rendered-scene-graph @application-loop-state-atom)]
                  (when (or (not (identical? scene-graph
                                             previous-rendered-scene-graph))
-                           (:show-development-tools? @application-loop-state-atom))
+                           (:show-development-tools? @development-tools-state/state-atom))
 
                    (doto gl
                      (.setColor (Color. 0 0 0 255))
@@ -347,7 +344,7 @@
 
                    (development-tools-state/end-rendering!)
 
-                   (when (:show-development-tools? @application-loop-state-atom)
+                   (when (:show-development-tools? @development-tools-state/state-atom)
                      (->> (scene-graph/scene-graph-nodes-in-view (layout/layout-scene-graph (view-compiler/compile-view-calls [development-tools/development-tools-view
                                                                                                                                scene-graph
                                                                                                                                (:highlight-nodes? @application-loop-state-atom)])
