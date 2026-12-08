@@ -12,7 +12,6 @@
 (def ^:dynamic layout-node-cache-atom)
 (def ^:dynamic adapt-to-space-cache-atom)
 
-
 (defn state-bindings []
   {#'layout-node-cache-atom (hierarchical-identity-cache/create-cache-atom)
    #'adapt-to-space-cache-atom (hierarchical-identity-cache/create-cache-atom)})
@@ -42,28 +41,40 @@
 
 (declare cached-measure)
 
+(defn- measure-children
+  [node children available-width available-height]
+  (let [children (if (vector? children)
+                   children
+                   (vec children))
+        default-area {:available-width (or (:width node)
+                                           available-width)
+                      :available-height (or (:height node)
+                                            available-height)}
+        available-areas (when-some [available-area-for-children (:available-area-for-children node)]
+                          (vec (available-area-for-children node
+                                                            available-width
+                                                            available-height)))
+        result (transient [])]
+    (dotimes [index (count children)]
+      (let [available-area (if available-areas
+                             (nth available-areas index default-area)
+                             default-area)]
+        (conj! result
+               (cached-measure (nth children index)
+                               (:available-width available-area)
+                               (:available-height available-area)))))
+    (persistent! result)))
+
 (defn measure [node available-width available-height]
-  (-> node
-      (adapt-to-space available-width available-height)
-      (cond->
-          (some? (:children node))
-        (update :children
-                (fn [children]
-                  (mapv (fn [child available-area]
-                          (cached-measure child
-                                          (:available-width available-area)
-                                          (:available-height available-area)))
-                        children
-                        (if-some [available-area-for-children (:available-area-for-children node)]
-                          (available-area-for-children node
-                                                       available-width
-                                                       available-height)
-                          (repeat (count children)
-                                  {:available-width (or (:width node)
-                                                        available-width)
-                                   :available-height (or (:height node)
-                                                         available-height)}))))))
-      (measuring/add-size available-width available-height)))
+  (let [node (adapt-to-space node available-width available-height)
+        node (if (some? (:children node))
+               (update node :children
+                       #(measure-children node
+                                          %
+                                          available-width
+                                          available-height))
+               node)]
+    (measuring/add-size node available-width available-height)))
 
 (defn cached-measure [node available-width available-height]
   (hierarchical-identity-cache/call-with-cache view-compiler/compile-node-cache-atom
@@ -76,16 +87,21 @@
 
 (declare cached-make-layout)
 
+(defn- make-layout-children
+  [children]
+  (let [children (if (vector? children)
+                   children
+                   (vec children))
+        result (transient [])]
+    (dotimes [index (count children)]
+      (conj! result (cached-make-layout (nth children index))))
+    (persistent! result)))
+
 (defn make-layout [node]
-  (-> node
-      ;;      (save-layout)
-      (measuring/make-layout)
-      (cond->
-          (some? (:children node))
-        (update :children
-                (fn [children]
-                  (mapv cached-make-layout
-                        children))))))
+  (let [node (measuring/make-layout node)]
+    (if (some? (:children node))
+      (update node :children make-layout-children)
+      node)))
 
 (defn cached-make-layout [node]
   (hierarchical-identity-cache/call-with-cache view-compiler/compile-node-cache-atom
@@ -131,8 +147,7 @@
     (-> (create-scene-graph)
         (layout-scene-graph width height))))
 
-(def layout-keys [:type :local-id :id :x :y :width :height :available-width :available-height :children :view-call? :can-gain-focus? #_:keyboard-event-handler
-                  ])
+(def layout-keys [:type :local-id :id :x :y :width :height :available-width :available-height :children :view-call? :can-gain-focus? #_:keyboard-event-handler])
 
 (defn select-layout-keys [scene-graph]
   (scene-graph/map-nodes #(select-keys % layout-keys)
