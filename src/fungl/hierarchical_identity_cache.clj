@@ -57,7 +57,8 @@
                                  :dependencies {}}}}}},
             :cycle-number 0,
             :last-cleanup-cycle-number -1,
-            :name nil}
+            :name nil,
+            :usage-statistics {:add-to-cache {:mapping-1 1}}}
            @cache-atom))))
 
 (defn remove-dependencies! [cache-atom path mapping-id]
@@ -292,14 +293,25 @@
          arguments))
 
 (defn call-with-cache [cache-atom path number-of-identity-arguments function & arguments]
-  (apply call-with-cache-2
-         cache-atom
-         path
-         (range number-of-identity-arguments)
-         (range number-of-identity-arguments
-                (count arguments))
-         function
-         arguments))
+  (let [argument-count (count arguments)
+        identity-key-indexes (if (neg? number-of-identity-arguments)
+                               (range (- argument-count
+                                         (- number-of-identity-arguments))
+                                      argument-count)
+                               (range number-of-identity-arguments))
+        value-key-indexes (if (neg? number-of-identity-arguments)
+                            (range 0
+                                   (- argument-count
+                                      (- number-of-identity-arguments)))
+                            (range number-of-identity-arguments
+                                   argument-count))]
+    (apply call-with-cache-2
+           cache-atom
+           path
+           identity-key-indexes
+           value-key-indexes
+           function
+           arguments)))
 
 (defn remove-unused-mappings [last-cleanup-cycle-number cache-trie]
   (let [status (or (when-some [last-accessed (-> cache-trie ::trie/value :last-accessed)]
@@ -733,6 +745,32 @@
           (is (cached-call? cache-atom [:a] 0 function-1 1))
           ;; unused mapping is left to the cache because another mapping was reused in the same path
           (is (cached-call? cache-atom [:a] 0 function-2 2)))))))
+
+(deftest test-parent-mapping-keeps-child-mappings
+  (let [cache-atom (create-cache-atom)]
+    (with-cache-cleanup cache-atom
+      (call-with-cache cache-atom [:a] 0 identity 1)
+      (call-with-cache cache-atom [:a :b] 0 identity 2))
+
+    (with-cache-cleanup cache-atom
+      (call-with-cache cache-atom [:a] 0 identity 1))
+
+    (is (cached-call? cache-atom [:a] 0 identity 1))
+    (is (cached-call? cache-atom [:a :b] 0 identity 2))))
+
+(deftest test-call-with-path-only-cache
+  (let [cache-atom (create-cache-atom)
+        call-count (atom 0)
+        function (fn [value]
+                   (swap! call-count inc)
+                   value)]
+    (is (= :value
+           (call-with-path-only-cache cache-atom [:a] function :value)))
+    (is (= :value
+           (call-with-path-only-cache cache-atom [:a] function :value)))
+    (is (= 1 @call-count))
+    (is (= :value
+           (get-value-with-path-only cache-atom [:a] function)))))
 
 (defn dependency-nodes [cache]
   (->> (trie/values (:cache-trie cache))
