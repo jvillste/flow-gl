@@ -1,36 +1,11 @@
 (ns fungl.development-tools
   (:require
-   [clojure.core.async :as async]
-   [clojure.test :refer [deftest is]]
-   [flow-gl.csp :as csp]
-   [flow-gl.gui.animation :as animation]
-   [flow-gl.gui.keyboard :as keyboard]
-   [flow-gl.gui.mouse :as mouse]
-   [flow-gl.gui.scene-graph :as scene-graph]
-   [flow-gl.gui.stateful :as stateful]
-   [flow-gl.gui.window :as window]
-   [flow-gl.swing.window :as swing-window]
-   [flow-gl.tools.trace :as trace]
-   [fungl.cache :as cache]
-   [fungl.component :as component]
-   [fungl.depend :as depend]
-   [fungl.dependable-atom :as dependable-atom]
-   [fungl.id-comparator :as id-comparator]
-   [fungl.layout :as layout]
-   [fungl.node-image-cache :as node-image-cache]
-   [fungl.renderer :as renderer]
-   [fungl.swing.root-renderer :as swing-root-renderer]
-   [fungl.util :as util]
-   [fungl.view-compiler :as view-compiler]
-   [logga.core :as logga]
-   [taoensso.tufte :as tufte]
-   [fungl.layouts :as layouts]
-   [fungl.component.text-area :as text-area]
-
+   [clojure.pprint :as pprint]
    [flow-gl.graphics.font :as font]
+   [flow-gl.gui.scene-graph :as scene-graph]
    [flow-gl.gui.visuals :as visuals]
-   [clojure.string :as string]
-   [fungl.hierarchical-identity-cache :as hierarchical-identity-cache]))
+   [fungl.component.text-area :as text-area]
+   [fungl.layouts :as layouts]))
 
 (def ^:dynamic state-atom)
 
@@ -39,6 +14,21 @@
 
 (defn start-event-handling! []
   (swap! state-atom assoc :event-handling-log []))
+
+(defn start-rendering! []
+  (swap! state-atom
+         assoc
+         :rendering-log
+         {}))
+
+(defn end-rendering! []
+  (swap! state-atom
+         assoc
+         :saved-rendering-log
+         (:rendering-log @state-atom)))
+
+(defn swap-rendering-log! [function]
+  (swap! state-atom update :rendering-log function))
 
 (defn write-to-event-handling-log! [message]
   (swap! state-atom update :event-handling-log conj message))
@@ -97,6 +87,9 @@
                                                                                  [(text (str "last 10 rows out of " row-count  " rows."))]))
                                                                              (for [row (take-last 10 (:event-handling-log @state-atom))]
                                                                                (text row)))))
+
+                                     (property "event handling log:"
+                                               (text (with-out-str (pprint/pprint (:rendering-log @state-atom)))))
 
                                      #_(property "focused keyboard event handler:"
                                                  (util/function-name (first (:keyboard-event-handler (:focused-node @keyboard/state-atom))))))))

@@ -333,6 +333,8 @@
                      (.setColor (Color. 0 0 0 255))
                      (.fillRect 0 0 5000 5000))
 
+                   (development-tools/start-rendering!)
+
                    (let [scene-graph-with-image-cache-applied (->> scene-graph
                                                                    (node-image-cache/render-recurring-nodes-to-images nodes-to-image-node previous-rendered-scene-graph)
                                                                    (renderer/apply-renderers! gl))] ;; TODO: this should be cached to make the scene graph stay identical when possible
@@ -341,6 +343,8 @@
                                                                  (:window-height @application-loop-state-atom))
                           (filter :draw-function)
                           (render-nodes gl)))
+
+                   (development-tools/end-rendering!)
 
                    (when (:show-development-tools? @application-loop-state-atom)
                      (->> (scene-graph/scene-graph-nodes-in-view (layout/layout-scene-graph (view-compiler/compile-view-calls [development-tools/development-tools-view

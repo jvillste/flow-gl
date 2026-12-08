@@ -2,7 +2,8 @@
   (:require
    [flow-gl.graphics.rectangle :as rectangle]
    [fungl.color :as color]
-   [fungl.render :as render])
+   [fungl.render :as render]
+   [fungl.development-tools :as development-tools])
   (:import
    (java.awt.geom AffineTransform)
    java.awt.Color))
@@ -12,6 +13,12 @@
              ;;           (first (call-stack/callers))
              )
 
+  (development-tools/swap-rendering-log! (fn [log]
+                                           (update log :node-counts
+                                                   (fn [node-counts]
+                                                     (merge-with +
+                                                                 (or node-counts {})
+                                                                 (frequencies (map :type nodes)))))))
   (let [transform (AffineTransform.)]
     (doseq [node nodes]
       (.setToTranslation transform (:x node) (:y node))
