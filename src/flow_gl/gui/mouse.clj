@@ -17,19 +17,24 @@
                                                                                             (:height containing-root)
                                                                                             target-global-x
                                                                                             target-global-y)
-                                                  [containing-root]
+                                                  [(assoc containing-root
+                                                          :global-z (or (:global-z containing-root) 0))]
                                                   [])
                                                 (- (or (:global-x containing-root) 0)
                                                    (or (:x containing-root) 0))
                                                 (- (or (:global-y containing-root) 0)
                                                    (or (:y containing-root) 0))
+                                                (- (or (:global-z containing-root) 0)
+                                                   (or (:z containing-root) 0))
                                                 target-global-x
                                                 target-global-y))
 
-  ([node nodes-in-coordinates parent-x parent-y target-global-x target-global-y]
+  ([node nodes-in-coordinates parent-x parent-y parent-z target-global-x target-global-y]
    (let [node-global-x (+ parent-x (or (:x node)
                                        0))
          node-global-y (+ parent-y (or (:y node)
+                                       0))
+         node-global-z (+ parent-z (or (:z node)
                                        0))]
      (if (:children node)
        (loop [nodes-in-coordinates nodes-in-coordinates
@@ -47,9 +52,12 @@
                                                        target-global-y)
              (recur (nodes-in-coordinates-in-one-containing-root contained-child
                                                                  (conj nodes-in-coordinates
-                                                                       contained-child)
+                                                                       (assoc contained-child
+                                                                              :global-z (+ node-global-z
+                                                                                           (or (:z contained-child) 0))))
                                                                  node-global-x
                                                                  node-global-y
+                                                                 node-global-z
                                                                  target-global-x
                                                                  target-global-y)
                     (rest contained-children))
@@ -66,7 +74,7 @@
                                                       0
                                                       0)))
 
-  (is (= [{:x 10, :y 0, :width 100, :height 100, :global-x 10, :global-y 0}]
+  (is (= [{:x 10, :y 0, :width 100, :height 100, :global-x 10, :global-y 0, :global-z 0}]
          (nodes-in-coordinates-in-one-containing-root {:x 10 :y 0 :width 100 :height 100 :global-x 10 :global-y 0}
                                                       10
                                                       0)))
@@ -77,6 +85,7 @@
            :height 100,
            :global-x 10,
            :global-y 0,
+           :global-z 0,
            :children
            [{:x 5,
              :y 0,
@@ -84,7 +93,7 @@
              :height 100,
              :children [{:x 10, :y 10, :width 100, :height 1000}]}
             {:x 0, :y 0, :width 100, :height 100}]}
-          {:x 0, :y 0, :width 100, :height 100}]
+          {:x 0, :y 0, :width 100, :height 100, :global-z 0}]
          (nodes-in-coordinates-in-one-containing-root {:x 10 :y 0 :width 100 :height 100 :global-x 10, :global-y 0
                                                        :children [{:x 5 :y 0 :width 1000 :height 100
                                                                    :children [{:x 10 :y 10 :width 100 :height 1000}]}
@@ -98,7 +107,8 @@
                          :global-x 510 :global-y 310
                          :children [child]}]
     (testing "finds the root and its child at their global positions"
-      (is (= [containing-root child]
+      (is (= [(assoc containing-root :global-z 0)
+              (assoc child :global-z 0)]
              (nodes-in-coordinates-in-one-containing-root containing-root
                                                           520
                                                           320))))
@@ -155,7 +165,12 @@
   #_(when (= :mouse-clicked (:type event))
       (def nodes-under-mouse nodes-under-mouse))
 
-  (let [nodes-with-mouse-event-handlers (filter :mouse-event-handler nodes-under-mouse)]
+  ;; The nodes are sorted by their z value so that the topmost node gets the
+  ;; event as the target of the click, no matter in which order the nodes were
+  ;; found.
+  (let [nodes-with-mouse-event-handlers (->> nodes-under-mouse
+                                             (filter :mouse-event-handler)
+                                             (sort-by #(or (:global-z %) 0)))]
     (when (not (empty? nodes-with-mouse-event-handlers))
       (let [parent-nodes (drop-last nodes-with-mouse-event-handlers)
             target-node (last nodes-with-mouse-event-handlers)
@@ -170,6 +185,26 @@
             (when (not (= :stop event))
               (call-mouse-event-handlers-for-nodes (assoc event :handling-phase :coming-up)
                                                    (reverse parent-nodes)))))))))
+
+(deftest test-call-mouse-event-handlers-2!-calls-the-topmost-node-as-the-target
+  (let [calls (atom [])
+        make-node (fn [name global-z]
+                    {:type name
+                     :global-z global-z
+                     :x 0
+                     :y 0
+                     :width 10
+                     :height 10
+                     :mouse-event-handler (fn [_node event]
+                                            (swap! calls conj [name (:handling-phase event)])
+                                            event)})]
+    (call-mouse-event-handlers-2! [(make-node :bottom 0)
+                                   (make-node :top 1)]
+                                  {:type :mouse-clicked :x 5 :y 5})
+    (is (= [[:bottom :going-down]
+            [:top :on-target]
+            [:bottom :coming-up]]
+           @calls))))
 
 (spec/fdef call-mouse-event-handlers
   :args (spec/cat :nodes-with-mouse-event-handlers (spec/coll-of ::scene-graph/node)

@@ -323,13 +323,18 @@
    (containing-roots node
                      [(assoc node
                              :global-x (:x node)
-                             :global-y (:y node))]
-                     0 0))
+                             :global-y (:y node)
+                             :global-z (or (:z node) 0))]
+                     0
+                     0
+                     0))
 
-  ([node roots parent-x parent-y]
+  ([node roots parent-x parent-y parent-z]
    (let [node-global-x (+ parent-x (or (:x node)
                                        0))
          node-global-y (+ parent-y (or (:y node)
+                                       0))
+         node-global-z (+ parent-z (or (:z node)
                                        0))]
      (if (:children node)
        (loop [roots roots
@@ -343,9 +348,12 @@
                                                    :global-x (+ node-global-x
                                                                 (:x child))
                                                    :global-y (+ node-global-y
-                                                                (:y child)))))
+                                                                (:y child))
+                                                   :global-z (+ node-global-z
+                                                                (or (:z child) 0)))))
                                     node-global-x
-                                    node-global-y)
+                                    node-global-y
+                                    node-global-z)
                   (rest children))
 
            roots))
@@ -360,7 +368,8 @@
            [{:x 0, :y 0, :width 100, :height 100}
             {:x 0, :y 0, :width 100, :height 100}],
            :global-x 0,
-           :global-y 0}]
+           :global-y 0,
+           :global-z 0}]
 
          (containing-roots {:x 0 :y 0 :width 100 :height 100
                             :children [{:x 0 :y 0 :width 100 :height 100}
@@ -374,8 +383,9 @@
            [{:x 5, :y 0, :width 1000, :height 100}
             {:x 0, :y 0, :width 100, :height 100}],
            :global-x 10,
-           :global-y 0}
-          {:x 5, :y 0, :width 1000, :height 100, :global-x 15, :global-y 0}]
+           :global-y 0,
+           :global-z 0}
+          {:x 5, :y 0, :width 1000, :height 100, :global-x 15, :global-y 0, :global-z 0}]
 
          (containing-roots {:x 10 :y 0 :width 100 :height 100
                             :children [{:x 5 :y 0 :width 1000 :height 100}
@@ -395,15 +405,17 @@
              :children [{:x 10, :y 10, :width 100, :height 1000}]}
             {:x 0, :y 0, :width 100, :height 100}],
            :global-x 10,
-           :global-y 0}
+           :global-y 0,
+           :global-z 0}
           {:x 5,
            :y 0,
            :width 1000,
            :height 100,
            :children [{:x 10, :y 10, :width 100, :height 1000}],
            :global-x 15,
-           :global-y 0}
-          {:x 10, :y 10, :width 100, :height 1000, :global-x 25, :global-y 10}]
+           :global-y 0,
+           :global-z 0}
+          {:x 10, :y 10, :width 100, :height 1000, :global-x 25, :global-y 10, :global-z 0}]
 
          (containing-roots {:x 10 :y 0 :width 100 :height 100
                             :children [{:x 5 :y 0 :width 1000 :height 100
