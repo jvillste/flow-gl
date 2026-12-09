@@ -166,6 +166,16 @@
   (take 20 @events-atom)
   (reset! events-atom []))
 
+(defn reset-rendering! []
+  (cache/invalidate-all!)
+
+  (reset! node-image-cache/image-cache-atom (hierarchical-identity-cache/initial-state))
+  (reset! renderer/cache-atom (hierarchical-identity-cache/initial-state))
+  (view-compiler/reset-view-calls!)
+  (reset! layout/layout-node-cache-atom (hierarchical-identity-cache/initial-state))
+  (reset! layout/adapt-to-space-cache-atom (hierarchical-identity-cache/initial-state))
+  (swap! application-loop-state-atom assoc :previous-rendered-scene-graph nil))
+
 (defn process-event! [event]
   ;; (swap! events-atom conj event)
 
@@ -198,14 +208,7 @@
   (when (or (= :reset-rendering (:type event))
             (keyboard/key-pattern-pressed? [#{:alt :meta} :r]
                                            event))
-    (cache/invalidate-all!)
-
-    (reset! node-image-cache/image-cache-atom (hierarchical-identity-cache/initial-state))
-    (reset! renderer/cache-atom (hierarchical-identity-cache/initial-state))
-    (view-compiler/reset-view-calls!)
-    (reset! layout/layout-node-cache-atom (hierarchical-identity-cache/initial-state))
-    (reset! layout/adapt-to-space-cache-atom (hierarchical-identity-cache/initial-state))
-    (swap! application-loop-state-atom assoc :previous-rendered-scene-graph nil))
+    (reset-rendering!))
 
   (when (= :resize-requested (:type event))
     (swap! application-loop-state-atom
@@ -350,6 +353,7 @@
                      (let [window-width (:window-width @application-loop-state-atom)
                            window-height (:window-height @application-loop-state-atom)]
                        (with-bindings (:development-tools-bindings @application-loop-state-atom)
+                         (reset-rendering!)
                          (->> (scene-graph/scene-graph-nodes-in-view (layout/layout-scene-graph (view-compiler/compile-view-calls [development-tools/development-tools-view
                                                                                                                                    scene-graph])
                                                                                                 window-width
