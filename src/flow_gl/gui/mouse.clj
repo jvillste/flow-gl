@@ -2,7 +2,7 @@
   (:require [clojure.set :as set]
             [clojure.spec.alpha :as spec]
             [clojure.spec.test.alpha :as spec-test]
-            [clojure.test :refer [deftest is]]
+            [clojure.test :refer [deftest is testing]]
             [flow-gl.gui.scene-graph :as scene-graph]
             [fungl.callable :as callable]))
 
@@ -19,8 +19,10 @@
                                                                                             target-global-y)
                                                   [containing-root]
                                                   [])
-                                                0
-                                                0
+                                                (- (or (:global-x containing-root) 0)
+                                                   (or (:x containing-root) 0))
+                                                (- (or (:global-y containing-root) 0)
+                                                   (or (:y containing-root) 0))
                                                 target-global-x
                                                 target-global-y))
 
@@ -90,14 +92,28 @@
                                                       20
                                                       0))))
 
+(deftest test-nodes-in-coordinates-uses-the-global-position-of-the-containing-root
+  (let [child {:x 5 :y 5 :width 20 :height 20}
+        containing-root {:x 10 :y 10 :width 100 :height 100
+                         :global-x 510 :global-y 310
+                         :children [child]}]
+    (testing "finds the root and its child at their global positions"
+      (is (= [containing-root child]
+             (nodes-in-coordinates-in-one-containing-root containing-root
+                                                          520
+                                                          320))))
+    (testing "does not find them at their positions inside the original parent"
+      (is (= []
+             (nodes-in-coordinates-in-one-containing-root containing-root
+                                                          20
+                                                          20))))))
+
 (defn nodes-in-coordinates [containing-roots global-x global-y]
   (mapcat (fn [containing-root]
             (nodes-in-coordinates-in-one-containing-root containing-root
                                                          global-x
                                                          global-y))
           containing-roots))
-
-
 
 (defn call-mouse-event-handler-for-node [event node]
   (let [event-after-call (callable/call (:mouse-event-handler node)
@@ -117,8 +133,6 @@
                        :node node})))
 
     event-after-call))
-
-
 
 (spec/fdef call-mouse-event-handler-for-node
   :args (spec/cat :event ::mouse-event
@@ -157,7 +171,6 @@
               (call-mouse-event-handlers-for-nodes (assoc event :handling-phase :coming-up)
                                                    (reverse parent-nodes)))))))))
 
-
 (spec/fdef call-mouse-event-handlers
   :args (spec/cat :nodes-with-mouse-event-handlers (spec/coll-of ::scene-graph/node)
                   :event ::mouse-event))
@@ -168,8 +181,6 @@
     ((:mouse-event-handler node)
      node
      event)))
-
-
 
 (defn send-mouse-over-events [previous-mouse-event-handler-nodes-by-id current-mouse-event-handler-nodes-by-id]
   (let [previous-id-set (apply hash-set (keys previous-mouse-event-handler-nodes-by-id))
@@ -216,7 +227,6 @@
                   :current-mouse-event-handler-nodes-by-id (spec/map-of (constantly true) ::scene-graph/node))
   :ret map?)
 
-
 #_(defn send-uncovered-mouse-over-events [previous-uncovered-mouse-event-handler-node current-uncovered-mouse-event-handler-node]
     (if (not= (:id previous-uncovered-mouse-event-handler-node)
               (:id current-uncovered-mouse-event-handler-node))
@@ -232,9 +242,6 @@
          {:type :uncovered-mouse-entered
           :handling-phase :on-target}))))
 
-
-
-
 (deftest send-mouse-over-events-test
   (spec-test/instrument `send-mouse-over-events)
 
@@ -246,7 +253,6 @@
 
 (defn initialize-state []
   {:mouse-event-handler-nodes-under-mouse-by-id {}})
-
 
 (defn nodes-by-id [nodes]
   (reduce (fn [nodes-by-id node]
@@ -308,10 +314,7 @@
         (update-nodes-under-mouse)
         (send-mouse-over-events-and-update-state))))
 
-
-
 ;; dynamic state
-
 
 (def ^:dynamic state-atom)
 
