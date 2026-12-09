@@ -92,7 +92,7 @@
                                                (layout-cache-warnings-view
                                                 (:layout-warnings @development-tools-state/state-atom)))
 
-                                     (property "event handling log:"
+                                     (property "rendering log:"
                                                (text (with-out-str (pprint/pprint (:rendering-log @development-tools-state/state-atom)))))
 
                                      #_(property "focused keyboard event handler:"
