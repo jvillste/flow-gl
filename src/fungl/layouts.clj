@@ -4,6 +4,7 @@
             [fungl.layout :as layout]
             [fungl.layout.placing :as placing]
             [fungl.layout.measuring :as measuring]
+            [fungl.view-compiler :as view-compiler]
             [clojure.test :refer :all]
             [medley.core :as medley]))
 
@@ -269,7 +270,6 @@
    :children [child]
    :get-size center-horizontally-get-size})
 
-
 (defn center-vertically-make-layout [node]
   (update node :children
           (fn [[child]]
@@ -333,7 +333,6 @@
                                      (:width inner)
                                      (:height inner))])))
 
-
 (defn box [margin outer inner & [{:keys [fill-width? fill-height?]}]]
   (when (and outer inner)
     {:type ::box
@@ -344,7 +343,6 @@
      :make-layout box-make-layout
      :margin margin
      :children [outer inner]}))
-
 
 ;; hover
 
@@ -380,7 +378,6 @@
 
 ;; transpose
 
-
 (defn transpose-make-layout [{:keys [dx dy] :as node}]
   (update-in node
              [:children]
@@ -401,8 +398,6 @@
      :children [child]}))
 
 ;; scale
-
-
 
 (defn scale-node [node x-scale y-scale]
   (-> node
@@ -437,7 +432,6 @@
                                                                          (:width scaled-node)
                                                                          (:height scaled-node)))))])))
 
-
 (defn scale [x-scale y-scale child]
   (when child
     {:make-layout scale-make-layout
@@ -459,8 +453,6 @@
              (compare-function height-limit
                                (:height (first children)))
              (:height (first children)))})
-
-
 
 (defn make-limited-layout [{:keys [width height] :as node}]
   (update-in node
@@ -496,7 +488,6 @@
 
      :children [child]}))
 
-
 ;; with-maximum-size
 
 (defn with-maximum-size [maximum-width maximum-height child]
@@ -509,7 +500,6 @@
      :compare-function min
 
      :children [child]}))
-
 
 ;; with-margins
 
@@ -571,7 +561,6 @@
 
      :children [child]}))
 
-
 (defn with-margin-2 [{:keys [margin fill-width? fill-height?]}  child]
   (when child
     {:type ::with-margins
@@ -622,9 +611,7 @@
    :get-size overlay-get-size
    :make-layout overlay-make-layout})
 
-
 ;; preferred-size
-
 
 (defn preferred-size-make-layout [node]
   (let [child (first (:children node))
@@ -639,8 +626,6 @@
   {:children [child]
    :get-size get-first-child-size
    :make-layout preferred-size-make-layout})
-
-
 
 ;; flow
 
@@ -713,12 +698,10 @@
                         (:unused-nodes row)))
                y))})
 
-
 (defn flow [& children]
   {:get-size get-flow-size
    :make-layout make-flow-layout
    :children (flatten-contents children)})
-
 
 ;; fill
 
@@ -740,7 +723,7 @@
                                           (:height packed-child))
                      (placing/place-child filling-child
                                           0
-                                          (inc (:height packed-child))
+                                          (:height packed-child)
                                           (:width filling-child)
                                           (- (:height node)
                                              (:height packed-child)))]))))
@@ -751,6 +734,22 @@
    :children [packed-child filling-child]
    :get-size fill-get-size
    :make-layout fill-make-layout})
+
+(deftest test-fill-places-the-filling-child-inside-the-filled-node
+  (with-bindings (view-compiler/state-bindings)
+    (let [[packed-child filling-child]
+          (:children (fill-make-layout (assoc (fill :down
+                                                    {:width 10 :height 30}
+                                                    {:width 10 :height 70})
+                                              :width 100
+                                              :height 100)))]
+      (is (= [0 0 10 30]
+             ((juxt :x :y :width :height) packed-child)))
+      (is (= [0 30 10 70]
+             ((juxt :x :y :width :height) filling-child)))
+      (is (= 100
+             (+ (:y filling-child)
+                (:height filling-child)))))))
 
 ;; vertical-split
 
@@ -784,7 +783,6 @@
    :get-size vertical-split-get-size
    :available-area-for-children vertical-split-available-area-for-children
    :make-layout vertical-split-make-layout})
-
 
 ;; grid
 
@@ -868,7 +866,6 @@
     :get-size grid-get-size
     :available-area-for-children grid-available-area-for-children
     :make-layout grid-make-layout}))
-
 
 (defn grid-2 [{:keys [gap padding cell-background fill-width? fill-height?] :or {gap 0 padding 0}} rows]
   (grid {:fill-width? fill-width?
